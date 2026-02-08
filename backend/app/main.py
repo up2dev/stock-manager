@@ -1,30 +1,46 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
 from .database import init_db
 from .routes import produits, commerces, liste_courses
 import os
 
+
+# ─── Middleware pour gérer HTTPS derrière un reverse proxy ───
+class ForceHTTPSMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        if request.headers.get("x-forwarded-proto") == "https":
+            request.scope["scheme"] = "https"
+        response = await call_next(request)
+        return response
+
+
 app = FastAPI(
     title="Stock Manager API",
     description="API pour gérer les stocks alimentaires d'un ménage",
-    version="1.0.0"
+    version="1.0.0",
+    # Empêcher FastAPI de générer des redirects HTTP
+    # quand on est derrière un proxy HTTPS
+    root_path="",
 )
 
-# Configuration CORS pour permettre les requêtes depuis le frontend
+# ─── Middleware HTTPS (doit être ajouté AVANT CORS) ───
+app.add_middleware(ForceHTTPSMiddleware)
+
+# ─── Configuration CORS ───
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # En production, spécifier les domaines autorisés
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# IMPORTANT: Monter le dossier uploads AVANT les routes pour que StaticFiles fonctionne
+# ─── Montage du dossier uploads ───
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/app/uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-# Vérifier que le dossier existe et est accessible
 print(f"📂 Tentative de montage de: {UPLOAD_DIR}")
 print(f"📂 Existe: {os.path.exists(UPLOAD_DIR)}")
 print(f"📂 Contenu: {os.listdir(UPLOAD_DIR) if os.path.exists(UPLOAD_DIR) else 'N/A'}")
@@ -35,16 +51,17 @@ if os.path.exists(UPLOAD_DIR) and os.path.isdir(UPLOAD_DIR):
 else:
     print(f"❌ Impossible de monter le dossier uploads: {UPLOAD_DIR}")
 
-# Inclure les routes APRÈS le montage des fichiers statiques
+# ─── Routes ───
 app.include_router(produits.router)
 app.include_router(commerces.router)
 app.include_router(liste_courses.router)
 
+
 @app.on_event("startup")
 def on_startup():
-    """Initialise la base de données au démarrage"""
     init_db()
     print("Base de données initialisée")
+
 
 @app.get("/")
 def root():
@@ -53,6 +70,7 @@ def root():
         "version": "1.0.0",
         "docs": "/docs"
     }
+
 
 @app.get("/health")
 def health_check():
