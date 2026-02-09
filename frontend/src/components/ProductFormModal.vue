@@ -76,6 +76,8 @@
               <option value="pack"></option>
               <option value="paquet"></option>
               <option value="boîte"></option>
+              <option value="bouteille"></option>
+              <option value="pot"></option>
             </datalist>
           </div>
         </div>

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   backend:
     build:
@@ -12,9 +10,14 @@ services:
       - ./backend/app:/app/app
       - uploads_data:/app/uploads
       - db_data:/app
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=sqlite:///./stock_manager.db
-      - UPLOAD_DIR=/app/uploads
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///./stock_manager.db}
+      - UPLOAD_DIR=${UPLOAD_DIR:-/app/uploads}
+      - SECRET_KEY=${SECRET_KEY:-changez-moi-en-production}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
     networks:
       - stock-network
     restart: unless-stopped
@@ -25,7 +28,8 @@ services:
       dockerfile: Dockerfile
     container_name: stock-manager-frontend
     ports:
-      - "3000:80"
+      - "80:80"      # Pour dev local
+      - "3000:80"    # Pour Caddy en prod
     depends_on:
       - backend
     networks:

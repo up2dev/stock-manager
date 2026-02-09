@@ -2,8 +2,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
+from .middleware.auth_middleware import AuthMiddleware
 from .database import init_db
-from .routes import produits, commerces, liste_courses
+from .routes import produits, commerces, liste_courses, auth
 import os
 
 
@@ -37,6 +38,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_middleware(AuthMiddleware)
+
 # ─── Montage du dossier uploads ───
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/app/uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -52,6 +55,7 @@ else:
     print(f"❌ Impossible de monter le dossier uploads: {UPLOAD_DIR}")
 
 # ─── Routes ───
+app.include_router(auth.router)
 app.include_router(produits.router)
 app.include_router(commerces.router)
 app.include_router(liste_courses.router)
